@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.heroesgrandmatch.com http://localhost:5172; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <title>Heroes Grand Match · 비밀번호 재설정</title>
+  <style>
+    :root{color-scheme:dark;--gold:#e8bc62;--line:#9d6c26;--panel:#21170d;--text:#fff0c8;--danger:#ff8d84}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 10%,#382915,#090806 65%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+    main{width:min(92vw,520px);padding:30px 24px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(48,34,19,.98),rgba(20,15,10,.98));box-shadow:0 18px 60px #000b}
+    h1{margin:0 0 14px;color:var(--gold);font-size:clamp(1.65rem,7vw,2.25rem)}p{line-height:1.6;margin:0 0 20px}label{display:block;margin:14px 0 7px;font-weight:700}
+    input,button{width:100%;min-height:54px;border-radius:12px;font:inherit}input{border:1px solid #75603d;background:#0e0c09;color:#fff;padding:0 14px}input:focus{outline:2px solid var(--gold);outline-offset:2px}button{margin-top:22px;border:1px solid #d6a744;background:linear-gradient(#9a702c,#664717);color:#fff4d4;font-weight:800;cursor:pointer}button:disabled{filter:grayscale(1);opacity:.55;cursor:default}.status{min-height:24px;margin-top:18px}.error{color:var(--danger)}.success{color:#a9df88}.hidden{display:none}
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">비밀번호 재설정</h1>
+    <p id="intro">새 비밀번호를 두 번 입력해 주세요. 링크는 발급 후 10분 동안 한 번만 사용할 수 있습니다.</p>
+    <form id="form" novalidate>
+      <label for="password" id="passwordLabel">새 비밀번호</label>
+      <input id="password" type="password" autocomplete="new-password" maxlength="128" required>
+      <label for="confirmation" id="confirmationLabel">새 비밀번호 재입력</label>
+      <input id="confirmation" type="password" autocomplete="new-password" maxlength="128" required>
+      <button id="submit" type="submit">비밀번호 변경</button>
+    </form>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    (() => {
+      const copy = {
+        ko:{title:"비밀번호 재설정",intro:"새 비밀번호를 두 번 입력해 주세요. 링크는 발급 후 10분 동안 한 번만 사용할 수 있습니다.",password:"새 비밀번호",confirmation:"새 비밀번호 재입력",submit:"비밀번호 변경",mismatch:"비밀번호가 일치하지 않습니다.",invalid:"링크가 만료됐거나 이미 사용됐습니다. 게임 로그인 화면에서 다시 요청해 주세요.",done:"비밀번호가 변경됐습니다. 기존 로그인은 모두 해제됐습니다. 게임에서 다시 로그인해 주세요.",failed:"처리하지 못했습니다. 잠시 후 다시 시도해 주세요."},
+        en:{title:"Reset password",intro:"Enter your new password twice. This one-time link is valid for 10 minutes.",password:"New password",confirmation:"Confirm new password",submit:"Change password",mismatch:"Passwords do not match.",invalid:"This link has expired or was already used. Request another link from the game login screen.",done:"Your password was changed and existing sessions were signed out. Log in again in the game.",failed:"Unable to complete the request. Try again later."},
+        jp:{title:"パスワードの再設定",intro:"新しいパスワードを2回入力してください。このリンクは発行後10分間、1回のみ使用できます。",password:"新しいパスワード",confirmation:"パスワードの再入力",submit:"パスワードを変更",mismatch:"パスワードが一致しません。",invalid:"リンクの期限が切れているか、すでに使用されています。ゲームのログイン画面から再度リクエストしてください。",done:"パスワードを変更し、既存のログインをすべて解除しました。ゲームで再ログインしてください。",failed:"処理できませんでした。しばらくしてから再度お試しください。"}
+      };
+      const language=(navigator.language||"ko").toLowerCase().startsWith("ja")?"jp":(navigator.language||"ko").toLowerCase().startsWith("en")?"en":"ko",t=copy[language];
+      document.documentElement.lang=language==="jp"?"ja":language;
+      for(const [id,key] of [["title","title"],["intro","intro"],["passwordLabel","password"],["confirmationLabel","confirmation"],["submit","submit"]])document.getElementById(id).textContent=t[key];
+      const params=new URLSearchParams(location.search),token=params.get("token")||"";
+      history.replaceState(null,"",location.pathname);
+      const form=document.getElementById("form"),status=document.getElementById("status"),submit=document.getElementById("submit");
+      const show=(message,error=true)=>{status.textContent=message;status.className=`status ${error?"error":"success"}`};
+      if(!token){form.classList.add("hidden");show(t.invalid);return;}
+      form.addEventListener("submit",async event=>{
+        event.preventDefault();const password=document.getElementById("password").value,confirmation=document.getElementById("confirmation").value;
+        if(!password||password!==confirmation){show(t.mismatch);return;}
+        submit.disabled=true;status.textContent="";
+        const api=location.hostname==="localhost"?"http://localhost:5172":"https://api.heroesgrandmatch.com";
+        try{
+          const response=await fetch(`${api}/auth/password-reset/confirm`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password,password_confirmation:confirmation})});
+          if(!response.ok){show(response.status===400?t.invalid:t.failed);return;}
+          form.classList.add("hidden");show(t.done,false);
+        }catch{show(t.failed);}finally{submit.disabled=false;}
+      });
+    })();
+  </script>
+</body>
+</html>
